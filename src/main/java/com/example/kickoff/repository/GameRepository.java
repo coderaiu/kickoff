@@ -9,6 +9,7 @@ public interface GameRepository {
     List<Game> findAll();
     List<Game> findFiltered(Integer pitchId, String status);
     Optional<Game> findById(int id);
+    void lockById(int id);
     Game save(Game game);
     void update(Game game);
     void updateStatus(int gameId, String status);

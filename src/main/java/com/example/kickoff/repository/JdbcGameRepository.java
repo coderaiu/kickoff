@@ -96,6 +96,14 @@ public class JdbcGameRepository implements GameRepository {
     }
 
     @Override
+    public void lockById(int id) {
+        jdbcTemplate.queryForObject(
+                "SELECT id FROM games WHERE id = ? FOR UPDATE",
+                Integer.class,
+                id);
+    }
+
+    @Override
     public Game save(Game game) {
         String sql = """
                 INSERT INTO games (title, pitch_id, organizer_id, game_date, max_players, fee_per_player, status, team_a_score, team_b_score)

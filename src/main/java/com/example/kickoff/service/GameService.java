@@ -121,6 +121,7 @@ public class GameService {
 
     @Transactional
     public void updateGame(int gameId, GameForm form) {
+        gameRepository.lockById(gameId);
         Game existing = getGameById(gameId);
         if ("COMPLETED".equals(existing.getStatus()) || "CANCELLED".equals(existing.getStatus())) {
             throw new GameAlreadyClosedException("Cannot edit a " + existing.getStatus() + " game.");
@@ -155,6 +156,7 @@ public class GameService {
 
     @Transactional
     public void cancelGame(int gameId) {
+        gameRepository.lockById(gameId);
         Game game = getGameById(gameId);
         if ("COMPLETED".equals(game.getStatus())) {
             throw new GameAlreadyClosedException("Cannot cancel a COMPLETED game.");
@@ -164,6 +166,7 @@ public class GameService {
 
     @Transactional
     public void deleteGame(int gameId) {
+        gameRepository.lockById(gameId);
         Game game = getGameById(gameId);
         if ("COMPLETED".equals(game.getStatus())) {
             throw new BusinessRuleException(
@@ -175,6 +178,7 @@ public class GameService {
 
     @Transactional
     public String joinGame(int gameId, int playerId) {
+        gameRepository.lockById(gameId);
         Game game = getGameById(gameId);
         if ("COMPLETED".equals(game.getStatus()) || "CANCELLED".equals(game.getStatus())) {
             throw new GameAlreadyClosedException("Cannot join a " + game.getStatus() + " game.");
@@ -208,6 +212,7 @@ public class GameService {
 
     @Transactional
     public Optional<String> leaveGame(int gameId, int playerId) {
+        gameRepository.lockById(gameId);
         Game game = getGameById(gameId);
         if ("COMPLETED".equals(game.getStatus()) || "CANCELLED".equals(game.getStatus())) {
             throw new GameAlreadyClosedException("Cannot leave a " + game.getStatus() + " game.");
@@ -240,6 +245,7 @@ public class GameService {
 
     @Transactional
     public void togglePaid(int gameId, int regId) {
+        gameRepository.lockById(gameId);
         GameRegistration reg = registrationRepository.findById(regId)
                 .orElseThrow(() -> new ResourceNotFoundException("Registration not found with ID: " + regId));
         if (!reg.getGameId().equals(gameId)) {
@@ -250,6 +256,7 @@ public class GameService {
 
     @Transactional
     public String finalizeMatch(int gameId, FinalizeMatchForm form) {
+        gameRepository.lockById(gameId);
         Game game = getGameById(gameId);
         if ("COMPLETED".equals(game.getStatus()) || "CANCELLED".equals(game.getStatus())) {
             throw new GameAlreadyClosedException("Cannot finalize a " + game.getStatus() + " game.");
@@ -273,12 +280,11 @@ public class GameService {
         }
 
         for (PlayerResultInput input : results) {
-            int regId = input.getRegistrationId() != null
-                    ? input.getRegistrationId()
-                    : registrationRepository.findByGameIdAndPlayerId(gameId, input.getPlayerId())
-                    .orElseThrow(() -> new BusinessRuleException("Registration missing for player ID: " + input.getPlayerId()))
-                    .getId();
-            registrationRepository.updateStats(regId, input.getGoalsScored(), input.getMatchRating());
+            GameRegistration registration = resolveMatchRegistration(gameId, input);
+            registrationRepository.updateStats(
+                    registration.getId(),
+                    input.getGoalsScored(),
+                    input.getMatchRating());
         }
 
         gameRepository.updateScoresAndStatus(gameId, form.getTeamAScore(), form.getTeamBScore(), "COMPLETED");
@@ -296,6 +302,38 @@ public class GameService {
                 .orElseThrow(() -> new ResourceNotFoundException("Organizer not found with ID: " + game.getOrganizerId()));
         MatchReport report = new MatchReport(gameId, form.getTeamAScore(), form.getTeamBScore(), totalGoals, results.size());
         return organizer.finalizeMatch(report);
+    }
+
+    private GameRegistration resolveMatchRegistration(int gameId, PlayerResultInput input) {
+        GameRegistration registration;
+        if (input.getRegistrationId() != null) {
+            registration = registrationRepository.findById(input.getRegistrationId())
+                    .orElseThrow(() -> new BusinessRuleException(
+                            "Registration not found with ID: " + input.getRegistrationId()));
+        } else {
+            if (input.getPlayerId() == null) {
+                throw new BusinessRuleException("Player ID is required for a match result.");
+            }
+            registration = registrationRepository.findByGameIdAndPlayerId(gameId, input.getPlayerId())
+                    .orElseThrow(() -> new BusinessRuleException(
+                            "Registration missing for player ID: " + input.getPlayerId()));
+        }
+
+        if (registration.getGameId() == null || !registration.getGameId().equals(gameId)) {
+            throw new BusinessRuleException(
+                    "Registration " + registration.getId() + " does not belong to game ID " + gameId + ".");
+        }
+        if (!"JOINED".equals(registration.getRegStatus())) {
+            throw new BusinessRuleException(
+                    "Registration " + registration.getId() + " is not in the joined roster.");
+        }
+        if (input.getPlayerId() != null
+                && !input.getPlayerId().equals(registration.getPlayerId())) {
+            throw new BusinessRuleException(
+                    "Player ID " + input.getPlayerId()
+                            + " does not match registration " + registration.getId() + ".");
+        }
+        return registration;
     }
 
     private void validateGameForm(GameForm form, Pitch pitch, int currentJoinedCount) {

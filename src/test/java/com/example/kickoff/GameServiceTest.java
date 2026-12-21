@@ -172,4 +172,20 @@ class GameServiceTest {
     void deletingCompletedGameIsBlocked() {
         assertThrows(BusinessRuleException.class, () -> gameService.deleteGame(3));
     }
+
+    @Test
+    void finalizingGameRejectsRegistrationFromAnotherGame() {
+        PlayerResultInput crossGameInput = new PlayerResultInput();
+        crossGameInput.setRegistrationId(1);
+        crossGameInput.setPlayerId(1);
+        crossGameInput.setGoalsScored(1);
+        crossGameInput.setMatchRating(8.0);
+
+        FinalizeMatchForm form = new FinalizeMatchForm();
+        form.setTeamAScore(1);
+        form.setTeamBScore(0);
+        form.setResults(List.of(crossGameInput));
+
+        assertThrows(BusinessRuleException.class, () -> gameService.finalizeMatch(2, form));
+    }
 }

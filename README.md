@@ -1,6 +1,6 @@
 # KickOff — Pickup Football Organizer (MVP)
 
-**GitHub Repository:** <ADD_YOUR_GITHUB_REPO_URL_HERE>
+**GitHub Repository:** https://github.com/coderaiu/kickoff
 
 ## Domain Description
 KickOff replaces messy group chats for organizing local pickup football games (3v3, 5v5, and larger sessions).
