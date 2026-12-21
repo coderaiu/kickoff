@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en" data-theme="dark">
+<head th:replace="~{fragments/layout :: head('Edit Pitch')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div class="page-header">
+        <div>
+            <h1 class="h1-tight" th:text="'Edit Pitch: ' + ${pitch.name}">Edit Pitch</h1>
+        </div>
+        <a class="btn btn-surface" th:href="@{/admin/pitches}">Back to Pitches</a>
+    </div>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2 class="panel-title">Pitch Details</h2>
+            <span class="mono" style="font-size:11px; color:var(--ink-muted);" th:text="'PITCH #' + ${pitch.id}">PITCH #1</span>
+        </div>
+        <div class="panel-body">
+            <form method="post" th:object="${pitch}" th:action="@{/admin/pitches/{id}/edit(id=${pitch.id})}" class="form-grid">
+                <div class="field">
+                    <label for="name">Name</label>
+                    <input id="name" class="input" type="text" th:field="*{name}" required/>
+                </div>
+                <div class="field">
+                    <label for="surfaceType">Surface Type</label>
+                    <select id="surfaceType" class="select" th:field="*{surfaceType}" required>
+                        <option value="INDOOR">INDOOR</option>
+                        <option value="OUTDOOR">OUTDOOR</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="capacity">Capacity</label>
+                    <input id="capacity" class="input" type="number" min="1" th:field="*{capacity}" required/>
+                </div>
+                <div class="field">
+                    <label for="hourlyPrice">Hourly Price (KGS)</label>
+                    <input id="hourlyPrice" class="input" type="number" step="0.01" min="0" th:field="*{hourlyPrice}" required/>
+                </div>
+                <div class="actions" style="grid-column: 1 / -1; margin-top: 6px;">
+                    <button type="submit" class="btn btn-accent">Save Pitch</button>
+                    <a class="btn btn-surface" th:href="@{/admin/pitches}">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

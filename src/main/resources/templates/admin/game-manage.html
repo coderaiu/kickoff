@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en" data-theme="dark">
+<head th:replace="~{fragments/layout :: head('Manage Game')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div class="page-header">
+        <div>
+            <div style="margin-bottom:10px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <span class="badge"
+                      th:classappend="' badge-' + ${game.status.toLowerCase()}"
+                      th:text="${game.status}">OPEN</span>
+                <span class="mono" style="font-size:12px; color:var(--ink-muted);"
+                      th:text="${game.pitchName + ' · ' + #temporals.format(game.gameDate, 'yyyy-MM-dd HH:mm') + ' · ' + #numbers.formatDecimal(game.feePerPlayer, 1, 2) + ' KGS'}"></span>
+            </div>
+            <h1 class="h1-tight" th:text="'Manage: ' + ${game.title}">Manage Game</h1>
+        </div>
+        <div class="actions">
+            <a class="btn btn-surface" th:href="@{/admin}">Back to Dashboard</a>
+            <a class="btn" th:href="@{/games/{id}(id=${game.id})}">Customer View</a>
+        </div>
+    </div>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2 class="panel-title" th:text="'Joined Players &amp; Payments (' + ${#lists.size(joinedPlayers)} + '/' + ${game.maxPlayers} + ')'">Joined Players</h2>
+            <span class="mono" style="font-size:11px; color:var(--ink-muted);" th:text="${'FEE: ' + #numbers.formatDecimal(game.feePerPlayer, 1, 2) + ' KGS'}">FEE</span>
+        </div>
+        <div class="panel-body" th:if="${#lists.isEmpty(joinedPlayers)}">
+            <p class="empty">No joined players yet.</p>
+        </div>
+        <div class="table-wrap" th:if="${!#lists.isEmpty(joinedPlayers)}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Player</th>
+                    <th>Position</th>
+                    <th>Tier</th>
+                    <th>Payment</th>
+                    <th>Goals</th>
+                    <th>Rating</th>
+                    <th>Toggle Paid</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="reg : ${joinedPlayers}">
+                    <td>
+                        <strong th:text="${reg.playerName}">Name</strong>
+                        <span class="mono" style="color:var(--ink-muted);" th:text="' #' + ${reg.squadNumber}">#9</span>
+                    </td>
+                    <td><span class="badge badge-pos" th:text="${reg.playerPosition}">POS</span></td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="' badge-' + ${reg.ratingTier.toLowerCase()}"
+                              th:text="${reg.ratingTier}">BRONZE</span>
+                    </td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${reg.paid ? ' badge-paid' : ' badge-unpaid'}"
+                              th:text="${reg.paid ? 'PAID' : 'UNPAID'}">UNPAID</span>
+                    </td>
+                    <td class="mono" th:text="${reg.goalsScored}">0</td>
+                    <td class="mono" th:text="${reg.matchRating != null ? #numbers.formatDecimal(reg.matchRating, 1, 1) : '—'}">—</td>
+                    <td>
+                        <form class="inline-form" method="post"
+                              th:action="@{/admin/games/{gameId}/registrations/{regId}/toggle-paid(gameId=${game.id},regId=${reg.id})}">
+                            <button type="submit" class="btn btn-sm btn-surface"
+                                    th:text="${reg.paid ? 'Mark Unpaid' : 'Mark Paid'}">Toggle</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel" th:if="${game.status == 'OPEN' or game.status == 'FULL'}">
+        <div class="panel-head">
+            <h2 class="panel-title">Finalize Match &amp; Recalculate Rating Tiers</h2>
+            <span class="mono" style="font-size:11px; color:var(--ink-muted);">GOLD &ge; 8.0 · SILVER &ge; 7.0 · BRONZE &lt; 7.0</span>
+        </div>
+        <div class="panel-body">
+            <form method="post" th:action="@{/admin/games/{id}/finalize(id=${game.id})}">
+                <div class="form-inline" style="margin-bottom: 18px;">
+                    <div class="field">
+                        <label for="teamAScore">Team A Score</label>
+                        <input id="teamAScore" class="input" type="number" name="teamAScore" min="0" required/>
+                    </div>
+                    <div class="field">
+                        <label for="teamBScore">Team B Score</label>
+                        <input id="teamBScore" class="input" type="number" name="teamBScore" min="0" required/>
+                    </div>
+                </div>
+
+                <div class="table-wrap" style="border:1px solid var(--border);" th:if="${!#lists.isEmpty(joinedPlayers)}">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Player</th>
+                            <th>Goals Scored (&ge; 0)</th>
+                            <th>Match Rating (0.0&ndash;10.0)</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="reg, stat : ${joinedPlayers}">
+                            <td>
+                                <strong th:text="${reg.playerName}">Name</strong>
+                                <span class="mono" style="color:var(--ink-muted);" th:text="' #' + ${reg.squadNumber}">#9</span>
+                                <input type="hidden" th:name="|results[${stat.index}].registrationId|" th:value="${reg.id}"/>
+                                <input type="hidden" th:name="|results[${stat.index}].playerId|" th:value="${reg.playerId}"/>
+                            </td>
+                            <td>
+                                <input type="number" class="input input-sm" min="0" required
+                                       th:name="|results[${stat.index}].goalsScored|"
+                                       th:value="${reg.goalsScored}"/>
+                            </td>
+                            <td>
+                                <input type="number" class="input input-sm" step="0.1" min="0" max="10" required
+                                       th:name="|results[${stat.index}].matchRating|"
+                                       th:value="${reg.matchRating != null ? reg.matchRating : 7.0}"/>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="actions" style="margin-top: 18px;">
+                    <button type="submit" class="btn btn-accent">Finalize Match</button>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <section class="panel" th:if="${!#lists.isEmpty(waitlistPlayers)}">
+        <div class="panel-head">
+            <h2 class="panel-title" th:text="'Waitlist Queue (' + ${#lists.size(waitlistPlayers)} + ')'">Waitlist</h2>
+            <span class="mono" style="font-size:11px; color:var(--ink-muted);">FIFO ORDER</span>
+        </div>
+        <div class="panel-body">
+            <ol class="queue-list">
+                <li th:each="reg, stat : ${waitlistPlayers}">
+                    <div>
+                        <span class="mono" style="color:var(--ink-muted); margin-right:8px;" th:text="${'#' + stat.count}">#1</span>
+                        <strong th:text="${reg.playerName}">Name</strong>
+                        <span class="mono" style="color:var(--ink-muted);" th:text="' (#' + ${reg.squadNumber} + ', ' + ${reg.playerPosition} + ')'"></span>
+                    </div>
+                    <span class="mono" style="font-size:12px; color:var(--ink-muted);"
+                          th:text="${#temporals.format(reg.joinedAt, 'yyyy-MM-dd HH:mm')}">Time</span>
+                </li>
+            </ol>
+        </div>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

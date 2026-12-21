@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en" data-theme="dark">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div class="page-header">
+        <div>
+            <h1 class="h1-tight" th:text="${isEdit ? 'Edit Game' : 'Create New Game'}">Game Form</h1>
+            <p class="subtitle">Enforces max_players &le; pitch.capacity and FIFO waitlist auto-promotion when raising capacity.</p>
+        </div>
+        <a class="btn btn-surface" th:href="@{/admin}">Back to Dashboard</a>
+    </div>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2 class="panel-title" th:text="${isEdit ? 'Match Configuration' : 'New Match Specification'}">Match Form</h2>
+        </div>
+        <div class="panel-body">
+            <form method="post"
+                  th:object="${gameForm}"
+                  th:action="${isEdit ? '/admin/games/' + gameForm.id + '/edit' : '/admin/games'}">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="title">Match Title</label>
+                        <input id="title" class="input" type="text" th:field="*{title}" required placeholder="e.g., Saturday Morning 5v5"/>
+                    </div>
+                    <div class="field">
+                        <label for="pitchId">Pitch (max_players &le; capacity)</label>
+                        <select id="pitchId" class="select" th:field="*{pitchId}" required>
+                            <option value="">Select pitch...</option>
+                            <option th:each="pitch : ${pitches}"
+                                    th:value="${pitch.id}"
+                                    th:text="${pitch.name + ' (cap ' + pitch.capacity + ', ' + pitch.surfaceType + ')'}"></option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="organizerId">Organizer</label>
+                        <select id="organizerId" class="select" th:field="*{organizerId}" required>
+                            <option value="">Select organizer...</option>
+                            <option th:each="org : ${organizers}"
+                                    th:value="${org.id}"
+                                    th:text="${org.name + ' (' + org.roleTitle + ')'}"></option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="gameDate">Kickoff Date &amp; Time</label>
+                        <input id="gameDate" class="input" type="datetime-local" th:field="*{gameDate}" required/>
+                    </div>
+                    <div class="field">
+                        <label for="maxPlayers">Max Players</label>
+                        <input id="maxPlayers" class="input" type="number" min="1" th:field="*{maxPlayers}" required/>
+                    </div>
+                    <div class="field">
+                        <label for="feePerPlayer">Fee Per Player (KGS)</label>
+                        <input id="feePerPlayer" class="input" type="number" step="0.01" min="0" th:field="*{feePerPlayer}" required/>
+                    </div>
+                </div>
+                <div class="actions" style="margin-top: 18px;">
+                    <button type="submit" class="btn btn-accent" th:text="${isEdit ? 'Save Changes' : 'Create Game'}">Save</button>
+                    <a class="btn btn-surface" th:href="@{/admin}">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en" data-theme="dark">
+<head th:replace="~{fragments/layout :: head('Manage Players')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div class="page-header">
+        <div>
+            <h1 class="h1-tight">Players</h1>
+            <p class="subtitle">Squad numbers must be unique. Deleting a player with existing registrations or match history is blocked.</p>
+        </div>
+        <a class="btn btn-surface" th:href="@{/admin}">Back to Dashboard</a>
+    </div>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2 class="panel-title">Add Player</h2>
+        </div>
+        <div class="panel-body">
+            <form method="post" th:action="@{/admin/players}" th:object="${newPlayer}" class="form-grid">
+                <div class="field">
+                    <label for="name">Full Name</label>
+                    <input id="name" class="input" type="text" th:field="*{name}" required/>
+                </div>
+                <div class="field">
+                    <label for="phone">Phone</label>
+                    <input id="phone" class="input" type="text" th:field="*{phone}" required placeholder="+996 700 ..."/>
+                </div>
+                <div class="field">
+                    <label for="position">Position</label>
+                    <select id="position" class="select" th:field="*{position}" required>
+                        <option value="GK">GK</option>
+                        <option value="DEF">DEF</option>
+                        <option value="MID">MID</option>
+                        <option value="FWD">FWD</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="squadNumber">Squad Number (Unique)</label>
+                    <input id="squadNumber" class="input" type="number" min="1" th:field="*{squadNumber}" required/>
+                </div>
+                <div style="display:flex; align-items:flex-end;">
+                    <button type="submit" class="btn btn-accent">Add Player</button>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2 class="panel-title">Registered Players</h2>
+            <span class="mono" style="font-size:11px; color:var(--ink-muted);" th:text="${#lists.size(players) + ' PLAYER(S)'}">0 PLAYER(S)</span>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Phone</th>
+                    <th>Position</th>
+                    <th>Squad #</th>
+                    <th>Tier</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="player : ${players}">
+                    <td class="mono" th:text="${'#' + player.id}">#1</td>
+                    <td><strong th:text="${player.name}">Name</strong></td>
+                    <td class="mono" th:text="${player.phone}">Phone</td>
+                    <td><span class="badge badge-pos" th:text="${player.position}">FWD</span></td>
+                    <td class="mono" th:text="${'#' + player.squadNumber}">#9</td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="' badge-' + ${player.ratingTier.toLowerCase()}"
+                              th:text="${player.ratingTier}">BRONZE</span>
+                    </td>
+                    <td>
+                        <div class="actions">
+                            <a class="btn btn-sm btn-surface" th:href="@{/admin/players/{id}/edit(id=${player.id})}">Edit</a>
+                            <form class="inline-form" method="post" th:action="@{/admin/players/{id}/delete(id=${player.id})}">
+                                <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en" data-theme="dark">
+<head th:replace="~{fragments/layout :: head('Edit Player')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div class="page-header">
+        <div>
+            <h1 class="h1-tight" th:text="'Edit Player: ' + ${player.name}">Edit Player</h1>
+        </div>
+        <a class="btn btn-surface" th:href="@{/admin/players}">Back to Players</a>
+    </div>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2 class="panel-title">Player Profile</h2>
+            <span class="mono" style="font-size:11px; color:var(--ink-muted);" th:text="'PLAYER #' + ${player.id}">PLAYER #1</span>
+        </div>
+        <div class="panel-body">
+            <form method="post" th:object="${player}" th:action="@{/admin/players/{id}/edit(id=${player.id})}" class="form-grid">
+                <div class="field">
+                    <label for="name">Full Name</label>
+                    <input id="name" class="input" type="text" th:field="*{name}" required/>
+                </div>
+                <div class="field">
+                    <label for="phone">Phone</label>
+                    <input id="phone" class="input" type="text" th:field="*{phone}" required/>
+                </div>
+                <div class="field">
+                    <label for="position">Position</label>
+                    <select id="position" class="select" th:field="*{position}" required>
+                        <option value="GK">GK</option>
+                        <option value="DEF">DEF</option>
+                        <option value="MID">MID</option>
+                        <option value="FWD">FWD</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="squadNumber">Squad Number (Unique)</label>
+                    <input id="squadNumber" class="input" type="number" min="1" th:field="*{squadNumber}" required/>
+                </div>
+                <div class="actions" style="grid-column: 1 / -1; margin-top: 6px;">
+                    <button type="submit" class="btn btn-accent">Save Player</button>
+                    <a class="btn btn-surface" th:href="@{/admin/players}">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>
