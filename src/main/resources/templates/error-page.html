@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en" data-theme="dark">
+<head th:replace="~{fragments/layout :: head('Error')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<main class="container">
+    <section class="panel">
+        <div class="panel-head">
+            <h2 class="panel-title">System Notice</h2>
+            <span class="mono" style="font-size:11px; color:var(--accent);">ERROR</span>
+        </div>
+        <div class="panel-body">
+            <h1 class="h2-tight" style="margin-bottom:14px;" th:text="${errorTitle != null ? errorTitle : 'Something went wrong'}">Error</h1>
+            <p class="alert alert-error" th:text="${errorMessage != null ? errorMessage : 'An unexpected error occurred.'}"></p>
+            <div class="actions">
+                <a class="btn btn-accent" th:href="@{/}">Back to Games</a>
+                <a class="btn btn-surface" th:href="@{/admin}">Admin Dashboard</a>
+            </div>
+        </div>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

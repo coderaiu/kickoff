@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en" data-theme="dark">
+<head th:replace="~{fragments/layout :: head('Player Leaderboard')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<main class="container">
+    <div class="page-header">
+        <div>
+            <h1 class="h1-tight">Player Leaderboard</h1>
+            <p class="subtitle">Sorted via Comparable &amp; Strategy Comparators; rating tiers recalculated automatically from completed matches.</p>
+        </div>
+        <a class="btn btn-surface" th:href="@{/}">Back to Games</a>
+    </div>
+
+    <section class="filter-bar">
+        <form method="get" th:action="@{/leaderboard}" class="form-inline" style="flex:1;">
+            <div class="field">
+                <label for="sort">Sort Strategy</label>
+                <select id="sort" name="sort" class="select">
+                    <option value="rating" th:selected="${selectedSort == 'rating'}">Average Rating (Default)</option>
+                    <option value="goals" th:selected="${selectedSort == 'goals'}">Goals Scored</option>
+                    <option value="games" th:selected="${selectedSort == 'games'}">Games Played</option>
+                    <option value="squad" th:selected="${selectedSort == 'squad'}">Squad Number</option>
+                    <option value="name" th:selected="${selectedSort == 'name'}">Name (A-Z)</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="position">Position</label>
+                <select id="position" name="position" class="select">
+                    <option value="ALL" th:selected="${selectedPosition == 'ALL'}">ALL</option>
+                    <option value="GK" th:selected="${selectedPosition == 'GK'}">GK</option>
+                    <option value="DEF" th:selected="${selectedPosition == 'DEF'}">DEF</option>
+                    <option value="MID" th:selected="${selectedPosition == 'MID'}">MID</option>
+                    <option value="FWD" th:selected="${selectedPosition == 'FWD'}">FWD</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-accent">Apply</button>
+        </form>
+        <div class="seg-group" aria-label="Quick position filter">
+            <a class="seg-btn" th:classappend="${selectedPosition == 'ALL' ? ' active' : ''}" th:href="@{/leaderboard(sort=${selectedSort},position='ALL')}">ALL</a>
+            <a class="seg-btn" th:classappend="${selectedPosition == 'GK' ? ' active' : ''}" th:href="@{/leaderboard(sort=${selectedSort},position='GK')}">GK</a>
+            <a class="seg-btn" th:classappend="${selectedPosition == 'DEF' ? ' active' : ''}" th:href="@{/leaderboard(sort=${selectedSort},position='DEF')}">DEF</a>
+            <a class="seg-btn" th:classappend="${selectedPosition == 'MID' ? ' active' : ''}" th:href="@{/leaderboard(sort=${selectedSort},position='MID')}">MID</a>
+            <a class="seg-btn" th:classappend="${selectedPosition == 'FWD' ? ' active' : ''}" th:href="@{/leaderboard(sort=${selectedSort},position='FWD')}">FWD</a>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2 class="panel-title">Rankings</h2>
+            <span class="mono" style="font-size:11px; color:var(--ink-muted);" th:text="${#lists.size(players) + ' PLAYERS · SORT=' + selectedSort.toUpperCase()}">0 PLAYERS</span>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Rank</th>
+                    <th>Player</th>
+                    <th>#</th>
+                    <th>Position</th>
+                    <th>Games</th>
+                    <th>Goals</th>
+                    <th>Avg Rating</th>
+                    <th>Tier</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="p, stat : ${players}">
+                    <td class="mono" style="font-weight:800;" th:text="${stat.count}">1</td>
+                    <td><strong th:text="${p.name}">Name</strong></td>
+                    <td class="mono" th:text="${'#' + p.squadNumber}">#9</td>
+                    <td><span class="badge badge-pos" th:text="${p.position}">FWD</span></td>
+                    <td class="mono" th:text="${p.gamesPlayed}">0</td>
+                    <td class="mono" th:text="${p.totalGoals}">0</td>
+                    <td>
+                        <div class="rating-bar-wrap">
+                            <span class="mono" style="min-width:36px; font-weight:700;"
+                                  th:text="${p.gamesPlayed > 0 ? #numbers.formatDecimal(p.averageRating, 1, 2) : '—'}">—</span>
+                            <div class="rating-bar" th:if="${p.gamesPlayed > 0}">
+                                <div class="rating-bar-fill"
+                                     th:style="'width:' + (${p.averageRating * 10 > 100 ? 100 : p.averageRating * 10}) + '%'"></div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="' badge-' + ${p.ratingTier.toLowerCase()}"
+                              th:text="${p.ratingTier}">BRONZE</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel" th:if="${!#maps.isEmpty(playersByPosition)}">
+        <div class="panel-head">
+            <h2 class="panel-title">Grouped by Position</h2>
+            <span class="mono" style="font-size:11px; color:var(--ink-muted);">LINKEDHASHMAP&lt;POSITION, LIST&lt;PLAYER&gt;&gt;</span>
+        </div>
+        <div class="pos-grid">
+            <div class="pos-col" th:each="entry : ${playersByPosition}">
+                <div class="pos-col-head">
+                    <span th:text="${entry.key}">POS</span>
+                    <span class="mono" th:text="${#lists.size(entry.value)}">0</span>
+                </div>
+                <div class="pos-item" th:each="p : ${entry.value}">
+                    <div>
+                        <strong th:text="${p.name}">Name</strong>
+                        <span class="mono" style="color:var(--ink-muted); font-size:11.5px;" th:text="' #' + ${p.squadNumber}">#9</span>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <span class="mono" style="font-size:11.5px;" th:text="${p.totalGoals + 'G'}">0G</span>
+                        <span class="badge"
+                              th:classappend="' badge-' + ${p.ratingTier.toLowerCase()}"
+                              th:text="${p.ratingTier}">BRONZE</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

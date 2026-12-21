@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en" data-theme="dark">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title th:text="${title} + ' | KICKOFF'">KICKOFF</title>
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('kickoff-theme');
+                document.documentElement.setAttribute('data-theme', saved === 'light' ? 'light' : 'dark');
+            } catch (e) {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            }
+        })();
+    </script>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+<body>
+<header th:fragment="header" class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" th:href="@{/}" aria-label="KickOff Home">
+            <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <polygon points="3,17 9,3 12.5,3 6.5,17" fill="currentColor"/>
+                <polygon points="10.5,17 15,6.5 18,6.5 13.5,17" fill="var(--accent)"/>
+            </svg>
+            <span>KICKOFF</span>
+        </a>
+        <nav class="nav-tabs" aria-label="Primary Navigation">
+            <a class="nav-tab" data-nav="games" th:href="@{/}">Games</a>
+            <a class="nav-tab" data-nav="leaderboard" th:href="@{/leaderboard}">Leaderboard</a>
+            <a class="nav-tab" data-nav="admin" th:href="@{/admin}">Admin</a>
+            <a class="nav-tab" data-nav="pitches" th:href="@{/admin/pitches}">Pitches</a>
+            <a class="nav-tab" data-nav="players" th:href="@{/admin/players}">Players</a>
+        </nav>
+        <div class="topbar-actions">
+            <button type="button" class="icon-btn" id="themeBtn" onclick="toggleTheme()" aria-label="Toggle Light or Night Mode">
+                <span id="themeIcon" aria-hidden="true"></span>
+                <span id="themeLabel">NIGHT</span>
+            </button>
+        </div>
+    </div>
+</header>
+
+<div th:fragment="alerts">
+    <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+</div>
+
+<footer th:fragment="footer" class="footer">
+    <span><strong>KICKOFF</strong> &middot; Pickup Football Organizer MVP</span>
+    <span class="mono">SPRING BOOT &middot; THYMELEAF &middot; JDBCTEMPLATE &middot; H2</span>
+    <script>
+        (function () {
+            function syncThemeUi() {
+                var theme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+                var isDark = theme === 'dark';
+                var label = document.getElementById('themeLabel');
+                var icon = document.getElementById('themeIcon');
+                if (label) label.textContent = isDark ? 'NIGHT' : 'LIGHT';
+                if (icon) {
+                    icon.innerHTML = isDark
+                        ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>'
+                        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="6.34" y2="6.34"/><line x1="17.66" y1="17.66" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="6.34" y2="17.66"/><line x1="17.66" y1="6.34" x2="19.78" y2="4.22"/></svg>';
+                }
+            }
+            window.toggleTheme = function () {
+                var current = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+                var next = current === 'dark' ? 'light' : 'dark';
+                document.documentElement.setAttribute('data-theme', next);
+                try { localStorage.setItem('kickoff-theme', next); } catch (e) {}
+                syncThemeUi();
+            };
+            syncThemeUi();
+
+            var path = window.location.pathname || '/';
+            var activeKey = 'games';
+            if (path.indexOf('/leaderboard') === 0) activeKey = 'leaderboard';
+            else if (path.indexOf('/admin/pitches') === 0) activeKey = 'pitches';
+            else if (path.indexOf('/admin/players') === 0) activeKey = 'players';
+            else if (path.indexOf('/admin') === 0) activeKey = 'admin';
+            var tabs = document.querySelectorAll('.nav-tab[data-nav]');
+            for (var i = 0; i < tabs.length; i++) {
+                if (tabs[i].getAttribute('data-nav') === activeKey) {
+                    tabs[i].classList.add('active');
+                }
+            }
+        })();
+    </script>
+</footer>
+</body>
+</html>

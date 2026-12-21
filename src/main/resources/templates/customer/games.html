@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en" data-theme="dark">
+<head th:replace="~{fragments/layout :: head('Pickup Games')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="masthead">
+        <div class="masthead-left">
+            <div>
+                <h1 class="h1-tight">Pickup Football<br/>Matchday</h1>
+                <p class="subtitle">Browse open, full, and completed matches. Claim an open roster spot or enter the FIFO waitlist.</p>
+            </div>
+            <div class="masthead-stats">
+                <span><span class="dot-open"></span><strong>OPEN</strong> <span class="mono" th:text="${groupedGames.containsKey('OPEN') ? #lists.size(groupedGames.get('OPEN')) : 0}">0</span></span>
+                <span><strong>FULL</strong> <span class="mono" th:text="${groupedGames.containsKey('FULL') ? #lists.size(groupedGames.get('FULL')) : 0}">0</span></span>
+                <span><strong>COMPLETED</strong> <span class="mono" th:text="${groupedGames.containsKey('COMPLETED') ? #lists.size(groupedGames.get('COMPLETED')) : 0}">0</span></span>
+                <span><strong>SHOWING</strong> <span class="mono" th:text="${#lists.size(games)}">0</span></span>
+            </div>
+        </div>
+        <div class="masthead-right">
+            <div class="spotlight-label">
+                <span>MATCHDAY STATUS</span>
+                <span class="mono" th:text="${selectedStatus}">ALL</span>
+            </div>
+            <div>
+                <div class="spotlight-score" th:text="${#lists.size(games) + ' MATCHES'}">0 MATCHES</div>
+                <p class="subtitle" style="margin-top:4px;">Instant roster lock, FIFO queue auto-promotion, and live rating tiers.</p>
+            </div>
+            <div class="actions">
+                <a class="btn btn-accent" th:href="@{/leaderboard}">Leaderboard</a>
+                <a class="btn btn-surface" th:href="@{/admin}">Admin Panel</a>
+            </div>
+        </div>
+    </section>
+
+    <section class="filter-bar">
+        <form method="get" th:action="@{/}" class="form-inline" style="flex:1;">
+            <div class="field">
+                <label for="pitchId">Pitch</label>
+                <select id="pitchId" name="pitchId" class="select">
+                    <option value="">All Pitches</option>
+                    <option th:each="pitch : ${pitches}"
+                            th:value="${pitch.id}"
+                            th:text="${pitch.name}"
+                            th:selected="${selectedPitchId != null and selectedPitchId == pitch.id}"></option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="status">Status</label>
+                <select id="status" name="status" class="select">
+                    <option value="ALL" th:selected="${selectedStatus == 'ALL'}">All Statuses</option>
+                    <option value="OPEN" th:selected="${selectedStatus == 'OPEN'}">OPEN</option>
+                    <option value="FULL" th:selected="${selectedStatus == 'FULL'}">FULL</option>
+                    <option value="COMPLETED" th:selected="${selectedStatus == 'COMPLETED'}">COMPLETED</option>
+                    <option value="CANCELLED" th:selected="${selectedStatus == 'CANCELLED'}">CANCELLED</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-accent">Filter</button>
+            <a th:href="@{/}" class="btn btn-surface">Reset</a>
+        </form>
+        <div class="seg-group" aria-label="Quick status filter">
+            <a class="seg-btn" th:classappend="${selectedStatus == 'ALL' ? ' active' : ''}" th:href="@{/(pitchId=${selectedPitchId},status='ALL')}">ALL</a>
+            <a class="seg-btn" th:classappend="${selectedStatus == 'OPEN' ? ' active' : ''}" th:href="@{/(pitchId=${selectedPitchId},status='OPEN')}">OPEN</a>
+            <a class="seg-btn" th:classappend="${selectedStatus == 'FULL' ? ' active' : ''}" th:href="@{/(pitchId=${selectedPitchId},status='FULL')}">FULL</a>
+            <a class="seg-btn" th:classappend="${selectedStatus == 'COMPLETED' ? ' active' : ''}" th:href="@{/(pitchId=${selectedPitchId},status='COMPLETED')}">DONE</a>
+        </div>
+    </section>
+
+    <div th:if="${#lists.isEmpty(games)}" class="panel">
+        <div class="panel-body">
+            <p class="empty">No games match the selected filters.</p>
+        </div>
+    </div>
+
+    <div th:each="entry : ${groupedGames}">
+        <div class="section-label">
+            <span th:text="${entry.key}">STATUS</span>
+            <span class="mono" th:text="${#lists.size(entry.value) + ' MATCH(ES)'}">0 MATCH(ES)</span>
+        </div>
+        <section class="games-grid">
+            <article th:each="game : ${entry.value}" class="game-cell">
+                <div>
+                    <div class="game-cell-top">
+                        <span class="badge"
+                              th:classappend="' badge-' + ${game.status.toLowerCase()}"
+                              th:text="${game.status}">OPEN</span>
+                        <span class="mono" style="font-size:12px; color:var(--ink-muted);"
+                              th:text="${#temporals.format(game.gameDate, 'yyyy-MM-dd HH:mm')}">2026-01-01 20:00</span>
+                    </div>
+                    <h2 class="game-cell-title" th:text="${game.title}">Match Title</h2>
+                    <div class="game-cell-meta" th:text="${game.pitchName}">Pitch Name</div>
+                </div>
+
+                <div>
+                    <div class="game-cell-center">
+                        <div>
+                            <div class="big-metric"
+                                 th:text="${game.status == 'COMPLETED' and game.scoreSummary.recorded ? game.scoreSummary.formattedScore : game.joinedCount + '/' + game.maxPlayers}">0/0</div>
+                            <div class="metric-caption"
+                                 th:text="${game.status == 'COMPLETED' ? 'FINAL SCORE · ' + game.joinedCount + '/' + game.maxPlayers + ' PLAYED' : 'SPOTS FILLED'}">SPOTS FILLED</div>
+                        </div>
+                        <div class="mono" style="font-size:11.5px; color:var(--ink-muted); text-align:right;">
+                            <span th:if="${game.waitlistCount > 0}" th:text="'WAITLIST: ' + ${game.waitlistCount}">WAITLIST: 0</span>
+                            <span th:if="${game.waitlistCount == 0}" th:text="${game.status == 'COMPLETED' ? 'ARCHIVED' : 'NO WAITLIST'}">NO WAITLIST</span>
+                        </div>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill"
+                             th:classappend="${game.status == 'OPEN' ? ' accent' : ''}"
+                             th:style="'width:' + (${game.maxPlayers != null and game.maxPlayers > 0 ? ((game.joinedCount * 100 / game.maxPlayers) > 100 ? 100 : (game.joinedCount * 100 / game.maxPlayers)) : 0}) + '%'"></div>
+                    </div>
+                </div>
+
+                <div class="game-cell-footer">
+                    <div class="fee-val" th:text="${#numbers.formatDecimal(game.feePerPlayer, 1, 2) + ' KGS'}">0.00 KGS</div>
+                    <a class="btn btn-sm"
+                       th:classappend="${game.status == 'OPEN' ? ' btn-accent' : ''}"
+                       th:href="@{/games/{id}(id=${game.id})}"
+                       th:text="${game.status == 'OPEN' ? 'Details / Join' : (game.status == 'FULL' ? 'Join Waitlist' : 'View Match')}">Details / Join</a>
+                </div>
+            </article>
+        </section>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en" data-theme="dark">
+<head th:replace="~{fragments/layout :: head(${game.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div class="page-header">
+        <div>
+            <div style="margin-bottom:10px; display:flex; align-items:center; gap:10px;">
+                <span class="badge"
+                      th:classappend="' badge-' + ${game.status.toLowerCase()}"
+                      th:text="${game.status}">OPEN</span>
+                <span class="mono" style="font-size:12px; color:var(--ink-muted);"
+                      th:text="${#temporals.format(game.gameDate, 'yyyy-MM-dd HH:mm')}">Date</span>
+            </div>
+            <h1 class="h1-tight" th:text="${game.title}">Game Title</h1>
+        </div>
+        <div class="actions">
+            <a class="btn btn-surface" th:href="@{/}">Back to Games</a>
+            <a class="btn" th:href="@{/admin/games/{id}/manage(id=${game.id})}">Manage (Admin)</a>
+        </div>
+    </div>
+
+    <section class="detail-header">
+        <div class="detail-header-left">
+            <div class="spotlight-label">
+                <span>MATCH DETAILS</span>
+                <span class="mono" th:text="'GAME #' + ${game.id}">GAME #1</span>
+            </div>
+            <div class="meta-list">
+                <div class="meta-item">
+                    <strong>Pitch</strong>
+                    <span th:text="${game.pitch != null ? game.pitch.name + ' (' + game.pitch.surfaceType + ', cap ' + game.pitch.capacity + ')' : game.pitchName}">Pitch</span>
+                </div>
+                <div class="meta-item">
+                    <strong>Organizer</strong>
+                    <span th:text="${game.organizer != null ? game.organizer.name + ' (' + game.organizer.roleTitle + ')' : game.organizerName}">Organizer</span>
+                </div>
+                <div class="meta-item">
+                    <strong>Kickoff Time</strong>
+                    <span class="mono" th:text="${#temporals.format(game.gameDate, 'yyyy-MM-dd HH:mm')}">Date</span>
+                </div>
+                <div class="meta-item">
+                    <strong>Fee Per Player</strong>
+                    <span class="mono" th:text="${#numbers.formatDecimal(game.feePerPlayer, 1, 2) + ' KGS'}">0.00 KGS</span>
+                </div>
+            </div>
+        </div>
+        <div class="detail-header-right">
+            <div class="spotlight-label">
+                <span th:text="${game.scoreSummary.recorded ? 'FINAL SCORE' : 'ROSTER CAPACITY'}">ROSTER CAPACITY</span>
+                <span class="mono" th:text="'WAITLIST: ' + ${#lists.size(waitlistPlayers)}">WAITLIST: 0</span>
+            </div>
+            <div>
+                <div class="spotlight-score"
+                     th:text="${game.scoreSummary.recorded ? game.scoreSummary.formattedScore : game.joinedCount + ' / ' + game.maxPlayers}">0 / 0</div>
+                <div class="metric-caption"
+                     th:text="${game.scoreSummary.recorded ? 'ROSTER: ' + game.joinedCount + ' / ' + game.maxPlayers + ' PLAYERS' : 'SPOTS FILLED'}">SPOTS FILLED</div>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill"
+                     th:classappend="${game.status == 'OPEN' ? ' accent' : ''}"
+                     th:style="'width:' + (${game.maxPlayers != null and game.maxPlayers > 0 ? ((game.joinedCount * 100 / game.maxPlayers) > 100 ? 100 : (game.joinedCount * 100 / game.maxPlayers)) : 0}) + '%'"></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="join-bar" th:if="${game.status == 'OPEN' or game.status == 'FULL'}">
+        <div>
+            <div class="panel-title">Join This Game</div>
+            <p class="subtitle" style="margin-top:4px;"
+               th:text="${game.status == 'FULL' ? 'Match is currently full. New signups enter the FIFO waitlist.' : 'Select a registered player to claim an open spot.'}">Select a player.</p>
+        </div>
+        <form method="post" th:action="@{/games/{id}/join(id=${game.id})}" class="form-inline">
+            <div class="field">
+                <label for="playerId">Select Player</label>
+                <select id="playerId" name="playerId" class="select" required>
+                    <option th:each="p : ${allPlayers}"
+                            th:value="${p.id}"
+                            th:text="${p.name + ' (#' + p.squadNumber + ', ' + p.position + ')'}"></option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-accent"
+                    th:text="${game.status == 'FULL' ? 'Join Waitlist' : 'Join Match'}">Join Match</button>
+        </form>
+    </section>
+
+    <div class="grid-2">
+        <section class="panel">
+            <div class="panel-head">
+                <h2 class="panel-title" th:text="'Joined Roster (' + ${#lists.size(joinedPlayers)} + ')'">Joined Roster</h2>
+                <span class="mono" style="font-size:11px; color:var(--ink-muted);" th:text="${game.joinedCount + '/' + game.maxPlayers}">0/0</span>
+            </div>
+            <div class="panel-body" th:if="${#lists.isEmpty(joinedPlayers)}">
+                <p class="empty">No players joined yet.</p>
+            </div>
+            <div class="table-wrap" th:if="${!#lists.isEmpty(joinedPlayers)}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Player</th>
+                        <th>Pos</th>
+                        <th>Paid</th>
+                        <th th:if="${game.status == 'COMPLETED'}">Goals / Rating</th>
+                        <th th:if="${game.status == 'OPEN' or game.status == 'FULL'}">Action</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="reg : ${joinedPlayers}">
+                        <td>
+                            <strong th:text="${reg.playerName}">Name</strong>
+                            <span class="mono" style="color:var(--ink-muted);" th:text="' #' + ${reg.squadNumber}">#9</span>
+                        </td>
+                        <td><span class="badge badge-pos" th:text="${reg.playerPosition}">POS</span></td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${reg.paid ? ' badge-paid' : ' badge-unpaid'}"
+                                  th:text="${reg.paid ? 'PAID' : 'UNPAID'}">UNPAID</span>
+                        </td>
+                        <td class="mono" th:if="${game.status == 'COMPLETED'}"
+                            th:text="${reg.goalsScored + 'G / ' + (reg.matchRating != null ? #numbers.formatDecimal(reg.matchRating, 1, 1) : '—')}"></td>
+                        <td th:if="${game.status == 'OPEN' or game.status == 'FULL'}">
+                            <form class="inline-form" method="post" th:action="@{/games/{id}/leave(id=${game.id})}">
+                                <input type="hidden" name="playerId" th:value="${reg.playerId}"/>
+                                <button type="submit" class="btn btn-sm btn-danger">Leave</button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head">
+                <h2 class="panel-title" th:text="'FIFO Waitlist (' + ${#lists.size(waitlistPlayers)} + ')'">Waitlist</h2>
+                <span class="mono" style="font-size:11px; color:var(--ink-muted);">AUTO-PROMOTION QUEUE</span>
+            </div>
+            <div class="panel-body" th:if="${#lists.isEmpty(waitlistPlayers)}">
+                <p class="empty">Waitlist is empty.</p>
+            </div>
+            <div class="table-wrap" th:if="${!#lists.isEmpty(waitlistPlayers)}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Player</th>
+                        <th>Joined Waitlist</th>
+                        <th th:if="${game.status == 'OPEN' or game.status == 'FULL'}">Action</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="reg, stat : ${waitlistPlayers}">
+                        <td class="mono" th:text="${stat.count}">1</td>
+                        <td>
+                            <strong th:text="${reg.playerName}">Name</strong>
+                            <span class="mono" style="color:var(--ink-muted);" th:text="' #' + ${reg.squadNumber}">#7</span>
+                        </td>
+                        <td class="mono" th:text="${#temporals.format(reg.joinedAt, 'yyyy-MM-dd HH:mm')}">Time</td>
+                        <td th:if="${game.status == 'OPEN' or game.status == 'FULL'}">
+                            <form class="inline-form" method="post" th:action="@{/games/{id}/leave(id=${game.id})}">
+                                <input type="hidden" name="playerId" th:value="${reg.playerId}"/>
+                                <button type="submit" class="btn btn-sm btn-surface">Leave</button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>
