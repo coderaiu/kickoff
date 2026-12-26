@@ -4,6 +4,7 @@ import com.example.kickoff.exception.BusinessRuleException;
 import com.example.kickoff.exception.PitchNotFoundException;
 import com.example.kickoff.model.Pitch;
 import com.example.kickoff.repository.PitchRepository;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -17,9 +18,11 @@ public class PitchService {
     private static final Set<String> VALID_SURFACES = Set.of("INDOOR", "OUTDOOR");
 
     private final PitchRepository pitchRepository;
+    private final JdbcTemplate jdbcTemplate;
 
-    public PitchService(PitchRepository pitchRepository) {
+    public PitchService(PitchRepository pitchRepository, JdbcTemplate jdbcTemplate) {
         this.pitchRepository = pitchRepository;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     public List<Pitch> getAllPitches() {
@@ -40,6 +43,16 @@ public class PitchService {
     public void updatePitch(int id, Pitch updated) {
         getPitchById(id);
         validatePitch(updated);
+        Integer maxScheduledPlayers = jdbcTemplate.queryForObject(
+                "SELECT COALESCE(MAX(max_players), 0) FROM games "
+                        + "WHERE pitch_id = ? AND status IN ('OPEN', 'FULL')",
+                Integer.class,
+                id);
+        if (maxScheduledPlayers != null && updated.getCapacity() < maxScheduledPlayers) {
+            throw new BusinessRuleException(
+                    "Pitch capacity cannot be lower than the maximum player count of its open or full games ("
+                            + maxScheduledPlayers + ").");
+        }
         normalizePitch(updated);
         updated.setId(id);
         pitchRepository.update(updated);

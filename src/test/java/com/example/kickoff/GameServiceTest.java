@@ -4,11 +4,13 @@ import com.example.kickoff.dto.FinalizeMatchForm;
 import com.example.kickoff.dto.GameForm;
 import com.example.kickoff.dto.PlayerResultInput;
 import com.example.kickoff.exception.BusinessRuleException;
+import com.example.kickoff.exception.GameNotFoundException;
 import com.example.kickoff.exception.InvalidMatchRatingException;
 import com.example.kickoff.model.DashboardStats;
 import com.example.kickoff.model.Game;
 import com.example.kickoff.model.GameRegistration;
 import com.example.kickoff.model.Player;
+import com.example.kickoff.repository.GameRepository;
 import com.example.kickoff.repository.RegistrationRepository;
 import com.example.kickoff.service.AdminStatsService;
 import com.example.kickoff.service.GameService;
@@ -37,6 +39,7 @@ class GameServiceTest {
     @Autowired private PitchService pitchService;
     @Autowired private AdminStatsService adminStatsService;
     @Autowired private RegistrationRepository registrationRepository;
+    @Autowired private GameRepository gameRepository;
 
     // (a) Leaving a FULL game promotes the earliest waitlisted player (FIFO Queue)
     @Test
@@ -96,6 +99,8 @@ class GameServiceTest {
         assertThrows(BusinessRuleException.class, () -> gameService.finalizeMatch(2, badScore));
 
         PlayerResultInput badRating = new PlayerResultInput();
+        badRating.setRegistrationId(
+                registrationRepository.findByGameIdAndPlayerId(2, 3).orElseThrow().getId());
         badRating.setPlayerId(3);
         badRating.setGoalsScored(1);
         badRating.setMatchRating(10.5);
@@ -187,5 +192,70 @@ class GameServiceTest {
         form.setResults(List.of(crossGameInput));
 
         assertThrows(BusinessRuleException.class, () -> gameService.finalizeMatch(2, form));
+    }
+
+    @Test
+    void lockingMissingGameThrowsNotFoundException() {
+        assertThrows(GameNotFoundException.class, () -> gameRepository.lockById(999));
+    }
+
+    @Test
+    void togglePaidRejectsWaitlistedAndCancelledGameRegistrations() {
+        GameRegistration waitlisted = registrationRepository
+                .findByGameIdAndStatusOrdered(1, "WAITLIST").get(0);
+        assertThrows(BusinessRuleException.class,
+                () -> gameService.togglePaid(1, waitlisted.getId()));
+
+        GameRegistration joined = registrationRepository
+                .findByGameIdAndStatusOrdered(2, "JOINED").get(0);
+        gameService.cancelGame(2);
+        assertThrows(BusinessRuleException.class,
+                () -> gameService.togglePaid(2, joined.getId()));
+    }
+
+    @Test
+    void finalizationRequiresEveryJoinedRegistrationExactlyOnce() {
+        FinalizeMatchForm missingResult = validFinalizeForm(1);
+        missingResult.getResults().remove(missingResult.getResults().size() - 1);
+        assertThrows(BusinessRuleException.class,
+                () -> gameService.finalizeMatch(1, missingResult));
+
+        FinalizeMatchForm duplicateResult = validFinalizeForm(1);
+        duplicateResult.getResults().add(duplicateResult.getResults().get(0));
+        assertThrows(BusinessRuleException.class,
+                () -> gameService.finalizeMatch(1, duplicateResult));
+    }
+
+    @Test
+    void finalizationCancelsWaitlistAndUpdatesTiersFromRegistrationPlayers() {
+        gameService.finalizeMatch(1, validFinalizeForm(1));
+
+        assertEquals(0, registrationRepository.countByGameIdAndStatus(1, "WAITLIST"));
+        assertEquals(2, registrationRepository.countByGameIdAndStatus(1, "CANCELLED"));
+        assertEquals("GOLD", playerService.getPlayerById(1).getRatingTier());
+    }
+
+    @Test
+    void pitchCapacityCannotDropBelowScheduledGameMaximum() {
+        var pitch = pitchService.getPitchById(1);
+        pitch.setCapacity(5);
+
+        assertThrows(BusinessRuleException.class, () -> pitchService.updatePitch(1, pitch));
+        assertEquals(10, pitchService.getPitchById(1).getCapacity());
+    }
+
+    private FinalizeMatchForm validFinalizeForm(int gameId) {
+        FinalizeMatchForm form = new FinalizeMatchForm();
+        form.setTeamAScore(1);
+        form.setTeamBScore(0);
+        for (GameRegistration registration :
+                registrationRepository.findByGameIdAndStatusOrdered(gameId, "JOINED")) {
+            PlayerResultInput result = new PlayerResultInput();
+            result.setRegistrationId(registration.getId());
+            result.setGoalsScored(0);
+            result.setMatchRating(9.0);
+            form.getResults().add(result);
+        }
+        return form;
     }
 }

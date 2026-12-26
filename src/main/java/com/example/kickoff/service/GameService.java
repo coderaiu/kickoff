@@ -28,12 +28,14 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Queue;
+import java.util.Set;
 
 @Service
 public class GameService {
@@ -88,9 +90,15 @@ public class GameService {
         organizerRepository.findById(game.getOrganizerId()).ifPresent(game::setOrganizer);
 
         List<GameRegistration> joinedRegs = registrationRepository.findByGameIdAndStatusOrdered(gameId, "JOINED");
-        List<Player> roster = new ArrayList<>();
+        List<Player> roster = new ArrayList<>(joinedRegs.size());
         for (GameRegistration reg : joinedRegs) {
-            playerRepository.findById(reg.getPlayerId()).ifPresent(roster::add);
+            roster.add(new Player(
+                    reg.getPlayerId(),
+                    reg.getPlayerName(),
+                    null,
+                    reg.getPlayerPosition(),
+                    reg.getSquadNumber(),
+                    reg.getRatingTier()));
         }
         game.setRoster(roster);
         return game;
@@ -251,6 +259,14 @@ public class GameService {
         if (!reg.getGameId().equals(gameId)) {
             throw new BusinessRuleException("Registration does not belong to game ID " + gameId + ".");
         }
+        Game game = gameRepository.findById(gameId)
+                .orElseThrow(() -> new GameNotFoundException(gameId));
+        if ("CANCELLED".equals(game.getStatus())) {
+            throw new BusinessRuleException("Cannot update payments for a CANCELLED game.");
+        }
+        if (!"JOINED".equals(reg.getRegStatus())) {
+            throw new BusinessRuleException("Payment status can only be changed for joined players.");
+        }
         registrationRepository.updatePaid(regId, !reg.isPaid());
     }
 
@@ -267,8 +283,23 @@ public class GameService {
         }
 
         List<PlayerResultInput> results = form.getResults() == null ? List.of() : form.getResults();
+        List<GameRegistration> joinedRegistrations =
+                registrationRepository.findByGameIdAndStatusOrdered(gameId, "JOINED");
+        Set<Integer> joinedRegistrationIds = new HashSet<>();
+        for (GameRegistration registration : joinedRegistrations) {
+            joinedRegistrationIds.add(registration.getId());
+        }
+        Set<Integer> submittedRegistrationIds = new HashSet<>();
+        List<GameRegistration> completedRegistrations = new ArrayList<>(results.size());
         int totalGoals = 0;
         for (PlayerResultInput input : results) {
+            if (input == null || input.getRegistrationId() == null) {
+                throw new BusinessRuleException("Every match result must identify a registration.");
+            }
+            if (!submittedRegistrationIds.add(input.getRegistrationId())) {
+                throw new BusinessRuleException(
+                        "Registration " + input.getRegistrationId() + " appears more than once in match results.");
+            }
             if (input.getGoalsScored() == null || input.getGoalsScored() < 0) {
                 throw new BusinessRuleException("Goals scored cannot be negative.");
             }
@@ -277,25 +308,33 @@ public class GameService {
                         "Match rating must be between 0.0 and 10.0 (received: " + input.getMatchRating() + ").");
             }
             totalGoals += input.getGoalsScored();
+            completedRegistrations.add(resolveMatchRegistration(gameId, input));
+        }
+        if (!submittedRegistrationIds.equals(joinedRegistrationIds)) {
+            throw new BusinessRuleException("Match results must include every joined registration exactly once.");
         }
 
-        for (PlayerResultInput input : results) {
-            GameRegistration registration = resolveMatchRegistration(gameId, input);
+        for (int i = 0; i < results.size(); i++) {
+            PlayerResultInput input = results.get(i);
+            GameRegistration registration = completedRegistrations.get(i);
             registrationRepository.updateStats(
                     registration.getId(),
                     input.getGoalsScored(),
                     input.getMatchRating());
         }
 
+        for (GameRegistration waitlisted :
+                registrationRepository.findByGameIdAndStatusOrdered(gameId, "WAITLIST")) {
+            registrationRepository.updateStatus(waitlisted.getId(), "CANCELLED");
+        }
         gameRepository.updateScoresAndStatus(gameId, form.getTeamAScore(), form.getTeamBScore(), "COMPLETED");
 
-        for (PlayerResultInput input : results) {
-            if (input.getPlayerId() != null) {
-                List<Double> ratings = playerRepository.findCompletedRatingsByPlayerId(input.getPlayerId());
-                double avg = ratings.stream().mapToDouble(Double::doubleValue).average().orElse(0.0);
-                String newTier = ratingTierStrategy.determineTier(avg, ratings.size());
-                playerRepository.updateRatingTier(input.getPlayerId(), newTier);
-            }
+        for (GameRegistration registration : completedRegistrations) {
+            int playerId = registration.getPlayerId();
+            List<Double> ratings = playerRepository.findCompletedRatingsByPlayerId(playerId);
+            double avg = ratings.stream().mapToDouble(Double::doubleValue).average().orElse(0.0);
+            String newTier = ratingTierStrategy.determineTier(avg, ratings.size());
+            playerRepository.updateRatingTier(playerId, newTier);
         }
 
         Organizer organizer = organizerRepository.findById(game.getOrganizerId())

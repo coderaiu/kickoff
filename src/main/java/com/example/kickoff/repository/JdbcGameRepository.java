@@ -1,7 +1,9 @@
 package com.example.kickoff.repository;
 
 import com.example.kickoff.model.Game;
+import com.example.kickoff.exception.GameNotFoundException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
@@ -97,10 +99,13 @@ public class JdbcGameRepository implements GameRepository {
 
     @Override
     public void lockById(int id) {
-        jdbcTemplate.queryForObject(
+        boolean found = jdbcTemplate.query(
                 "SELECT id FROM games WHERE id = ? FOR UPDATE",
-                Integer.class,
+                (ResultSetExtractor<Boolean>) rs -> rs.next(),
                 id);
+        if (!found) {
+            throw new GameNotFoundException(id);
+        }
     }
 
     @Override
